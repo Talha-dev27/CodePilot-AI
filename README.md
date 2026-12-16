@@ -12,7 +12,7 @@ Tokens are encrypted with AES-256-GCM before storage in PostgreSQL. They are onl
 
 ## Run locally
 
-1. Use Python 3.11+ and PostgreSQL. Create a database and apply `migrations/001_github_tokens.sql`.
+1. Use Python 3.11+ and PostgreSQL. Supabase is supported: in its dashboard, choose **Connect → Transaction pooler** and use that connection URL. Apply `migrations/001_github_tokens.sql` to the database.
 2. Create a GitHub App as described above and set its callback to `http://localhost:8000/auth/github/callback`.
 3. Copy `.env.example` to `.env`. Generate secrets with:
 
@@ -50,6 +50,6 @@ Run `pytest`. GitHub REST and model-provider calls use `httpx.MockTransport` in 
 
 ## Vercel deployment
 
-Deploy the Python app through the Vercel CLI or dashboard. Provision PostgreSQL through a Vercel Marketplace provider (Vercel Postgres was retired); apply the SQL migration to that database. Add `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_REDIRECT_URI`, `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `APP_BASE_URL`, and `PROVIDER_API_KEY` as server-only environment variables for Preview and Production. Never prefix secrets with `NEXT_PUBLIC_`. Set the GitHub App callback URL to the deployed `/auth/github/callback` address and redeploy after changing environment variables. Test Preview and Production with separate GitHub App callback URLs/secrets if needed.
+Deploy the Python app through the Vercel CLI or dashboard. For Supabase, use the Transaction pooler URL (port 6543) as `POSTGRES_URL` or `DATABASE_URL`; the app supports both and disables prepared statements for pooler compatibility. Apply `migrations/001_github_tokens.sql` to the Supabase database. Add `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_REDIRECT_URI`, `POSTGRES_URL` (or `DATABASE_URL`), `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `APP_BASE_URL`, and `PROVIDER_API_KEY` as server-only environment variables for Preview and Production. Never prefix secrets with `NEXT_PUBLIC_`. Set the GitHub App callback URL to the deployed `/auth/github/callback` address and redeploy after changing environment variables. Test Preview and Production with separate GitHub App callback URLs/secrets if needed.
 
 `DATABASE_URL` must be a PostgreSQL connection string reachable by Vercel Functions. Use the provider's serverless/pooled connection option when available. Deployments require `requirements.txt` and the exported ASGI `app` in `app/main.py`; Vercel's Python runtime discovers this FastAPI entrypoint.
