@@ -1,7 +1,13 @@
 from psycopg_pool import ConnectionPool
 from app.config import settings
 
-pool = ConnectionPool(settings.database_url, min_size=1, max_size=5, open=False)
+pool = ConnectionPool(
+    settings.database_url,
+    min_size=0,
+    max_size=2,
+    kwargs={"prepare_threshold": None},
+    open=False,
+)
 
 
 def save_token(github_id: int, login: str, encrypted: bytes):
