@@ -25,6 +25,11 @@ app = FastAPI(title="CodePilot AI API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, https_only=settings.app_base_url.startswith("https://"), same_site="lax")
 
 
+@app.get("/", include_in_schema=False)
+async def root():
+    return RedirectResponse("/docs", status_code=302)
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
