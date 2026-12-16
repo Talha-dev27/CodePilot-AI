@@ -1,6 +1,6 @@
 # CodePilot AI — Phase 2
 
-This workspace now contains a single FastAPI backend combining Phase 1 model chat with Phase 2 GitHub App sign-in and read-only repository inspection. Chat uses a configurable OpenAI-compatible endpoint (Groq by default); Phase 2 adds database-backed encrypted GitHub token storage. No frontend, repository writes, code execution, or automatic changes are included.
+CodePilot AI is a FastAPI app with a browser workspace for model chat, GitHub sign-in, repository browsing, and selected-file context. It uses a configurable OpenAI-compatible model endpoint (Groq by default) and PostgreSQL-backed encrypted GitHub tokens. Repository changes remain proposals; the app does not write code, create branches, or execute code.
 
 ## Security and GitHub setup
 
@@ -30,7 +30,7 @@ Tokens are encrypted with AES-256-GCM before storage in PostgreSQL. They are onl
    uvicorn app.main:app --reload
    ```
 
-Open `http://localhost:8000/auth/github/login` to connect GitHub. API documentation is at `/docs`. The Phase 1 chat endpoint is `POST /v1/chat` with `messages`, optional `language` (`python`, `javascript`, or `typescript`), and optional `max_tokens`. Set `PROVIDER_API_KEY` to enable model responses.
+Open `http://localhost:8000/` for the workspace. Use **Connect GitHub** to authorize and choose an installed repository. Select a file to preview it and include it as context in a prompt. API documentation is at `/docs`. Set `PROVIDER_API_KEY` to enable model responses.
 
 ## API
 
@@ -40,6 +40,7 @@ Open `http://localhost:8000/auth/github/login` to connect GitHub. API documentat
 - `GET /api/github/repositories/{owner}/{repo}` returns repository metadata and recursive tree. GitHub may mark large trees as truncated.
 - `POST /api/github/files/read` accepts `{ "owner", "repo", "path", "ref?" }` and returns UTF-8 text up to 1 MB.
 - `GET /health` is a liveness check.
+- `GET /api/session` reports GitHub connection status without returning credentials.
 - `POST /v1/chat` sends a coding prompt to the configured model provider and returns a proposed response.
 
 All GitHub API calls are GET requests. This phase does not implement repository writes, branches, commits, code execution, token refresh, or account disconnection. The app does not expose GitHub tokens to browser JavaScript.
