@@ -1,3 +1,55 @@
-# CodePilot AI
+# CodePilot AI — Phase 2
 
-FastAPI backend combining model chat with GitHub App authentication and read-only repository inspection. Setup, API, tests, and Vercel deployment instructions are in this README.
+This workspace now contains a single FastAPI backend combining Phase 1 model chat with Phase 2 GitHub App sign-in and read-only repository inspection. Chat uses a configurable OpenAI-compatible endpoint (Groq by default); Phase 2 adds database-backed encrypted GitHub token storage. No frontend, repository writes, code execution, or automatic changes are included.
+
+## Security and GitHub setup
+
+Create a GitHub App (recommended over a classic OAuth App), set its callback URL to `/auth/github/callback`, enable **User authorization callback URL**, and grant repository **Contents: Read-only** permission. Install the app on repositories the user wants to inspect. Request no write permissions. The app uses the GitHub App OAuth web flow; OAuth state is random, stored as a digest in a signed, HttpOnly session cookie, checked with constant-time comparison, and consumed on callback.
+
+GitHub OAuth App tokens cannot be restricted to read-only source-code access. A classic OAuth App would need the broad `repo` scope for private repository contents, so this implementation uses GitHub App fine-grained repository permissions instead. Installation selection limits which repositories are available to the app.
+
+Tokens are encrypted with AES-256-GCM before storage in PostgreSQL. They are only decrypted inside backend request handlers and never returned by an API. Sessions use signed cookies; use HTTPS in deployed environments. Rotate the encryption key with a deliberate re-encryption migration before replacing it.
+
+## Run locally
+
+1. Use Python 3.11+ and PostgreSQL. Create a database and apply `migrations/001_github_tokens.sql`.
+2. Create a GitHub App as described above and set its callback to `http://localhost:8000/auth/github/callback`.
+3. Copy `.env.example` to `.env`. Generate secrets with:
+
+   ```sh
+   python -c 'import secrets,base64; print("SESSION_SECRET="+secrets.token_urlsafe(48)); print("TOKEN_ENCRYPTION_KEY="+base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("="))'
+   ```
+
+   Add the generated values plus GitHub App client ID/secret and PostgreSQL URL to `.env`.
+4. Install and run:
+
+   ```sh
+   python -m venv .venv
+   . .venv/bin/activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload
+   ```
+
+Open `http://localhost:8000/auth/github/login` to connect GitHub. API documentation is at `/docs`. The Phase 1 chat endpoint is `POST /v1/chat` with `messages`, optional `language` (`python`, `javascript`, or `typescript`), and optional `max_tokens`. Set `PROVIDER_API_KEY` to enable model responses.
+
+## API
+
+- `GET /auth/github/login` starts authorization.
+- `GET /auth/github/callback` validates state, exchanges the one-time code, and stores the encrypted credential.
+- `GET /api/github/repositories` lists repositories available to the authenticated GitHub App user.
+- `GET /api/github/repositories/{owner}/{repo}` returns repository metadata and recursive tree. GitHub may mark large trees as truncated.
+- `POST /api/github/files/read` accepts `{ "owner", "repo", "path", "ref?" }` and returns UTF-8 text up to 1 MB.
+- `GET /health` is a liveness check.
+- `POST /v1/chat` sends a coding prompt to the configured model provider and returns a proposed response.
+
+All GitHub API calls are GET requests. This phase does not implement repository writes, branches, commits, code execution, token refresh, or account disconnection. The app does not expose GitHub tokens to browser JavaScript.
+
+## Tests
+
+Run `pytest`. GitHub REST and model-provider calls use `httpx.MockTransport` in tests; tests do not contact external services. Configure the required settings environment variables for the test process (or provide a local `.env`).
+
+## Vercel deployment
+
+Deploy the Python app through the Vercel CLI or dashboard. Provision PostgreSQL through a Vercel Marketplace provider (Vercel Postgres was retired); apply the SQL migration to that database. Add `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_REDIRECT_URI`, `DATABASE_URL`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, `APP_BASE_URL`, and `PROVIDER_API_KEY` as server-only environment variables for Preview and Production. Never prefix secrets with `NEXT_PUBLIC_`. Set the GitHub App callback URL to the deployed `/auth/github/callback` address and redeploy after changing environment variables. Test Preview and Production with separate GitHub App callback URLs/secrets if needed.
+
+`DATABASE_URL` must be a PostgreSQL connection string reachable by Vercel Functions. Use the provider's serverless/pooled connection option when available. Deployments require `requirements.txt` and the exported ASGI `app` in `app/main.py`; Vercel's Python runtime discovers this FastAPI entrypoint.
