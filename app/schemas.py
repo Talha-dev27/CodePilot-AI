@@ -34,6 +34,7 @@ class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=30)
     language: Literal["python", "javascript", "typescript"] = "python"
     max_tokens: int = Field(default=1024, ge=128, le=4096)
+    repository_context: Optional[str] = Field(default=None, max_length=30000)
 
 
 class ChatResponse(BaseModel):
